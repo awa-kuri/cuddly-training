@@ -95,10 +95,27 @@
             background-color: #374151;
         }
 
+        .exercise-name-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
         .exercise-name {
             font-size: 16px;
             color: #e5e7eb;
             font-weight: 500;
+        }
+
+        .done-badge {
+            font-size: 11px;
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.4);
+            border-radius: 10px;
+            padding: 2px 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .exercise-desc {
@@ -220,6 +237,8 @@
         .timer-phase {
             font-size: 18px;
             margin-top: 8px;
+            text-align: center;
+            padding: 0 12px;
         }
 
         .timer-ready {
@@ -345,7 +364,7 @@
             padding: 0 16px;
         }
 
-        /* 履歴 */
+        /* 灯りの記録 */
         .history-header {
             display: flex;
             justify-content: space-between;
@@ -365,12 +384,18 @@
             color: #9ca3af;
         }
 
+        .history-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
         .history-stats {
             background-color: #111827;
             border: 1px solid #374151;
             border-radius: 8px;
             padding: 16px;
-            margin-bottom: 20px;
             text-align: center;
         }
 
@@ -386,31 +411,95 @@
             margin-top: 4px;
         }
 
-        .history-item {
+        .hm-box {
             background-color: #111827;
             border: 1px solid #374151;
             border-radius: 8px;
-            padding: 16px;
+            padding: 14px;
             margin-bottom: 12px;
+        }
+
+        .hm-nav {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
+            align-items: center;
+            margin-bottom: 12px;
         }
 
-        .history-name {
-            font-size: 14px;
+        .hm-title {
+            font-size: 15px;
+            color: #e5e7eb;
+            letter-spacing: 0.08em;
+            text-align: center;
+        }
+
+        .hm-subtitle {
+            font-size: 10px;
+            color: #6b7280;
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        .hm-arrow {
+            padding: 6px 14px;
+            background: none;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .hm-arrow:disabled {
+            opacity: 0.3;
+            cursor: default;
+        }
+
+        .hm-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .hm-dow {
+            text-align: center;
+            font-size: 10px;
+            color: #6b7280;
+            padding: 2px 0 4px;
+        }
+
+        .hm-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            border-radius: 4px;
+            background-color: #1f2937;
+            color: #6b7280;
+        }
+
+        .hm-cell.empty { background: transparent; }
+        .hm-cell.lv1 {
+            background-color: rgba(251, 191, 36, 0.18);
+            color: #9ca3af;
+        }
+        .hm-cell.lv2 {
+            background-color: rgba(251, 191, 36, 0.42);
             color: #e5e7eb;
         }
-
-        .history-spec {
-            font-size: 12px;
-            color: #6b7280;
-            margin-top: 4px;
+        .hm-cell.lv3 {
+            background-color: rgba(251, 191, 36, 0.75);
+            color: #1a1408;
+            font-weight: 500;
         }
+        .hm-cell.today { box-shadow: inset 0 0 0 1px #3b82f6; }
+        .hm-cell.future { opacity: 0.35; }
 
-        .history-date {
-            font-size: 12px;
+        .hm-note {
+            font-size: 10px;
             color: #6b7280;
+            line-height: 1.7;
         }
 
         .empty-state {
@@ -474,6 +563,13 @@
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
             gap: 12px;
+        }
+
+        .form-hint {
+            font-size: 11px;
+            color: #6b7280;
+            text-align: center;
+            margin-top: 4px;
         }
 
         .form-checkbox {
@@ -573,6 +669,9 @@
 
     <script>
         // ========== デフォルトデータ ==========
+        const DEFAULT_LABELS = { up: '上げる', hold: 'キープ', down: '下ろす' };
+        const DEFAULT_REST = 5;
+
         const defaultExercises = [
             {
                 id: 'calf-raise',
@@ -581,6 +680,8 @@
                 reps: 20,
                 sets: 2,
                 tempo: { up: 2, hold: 1, down: 2 },
+                labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
+                rest: 5,
                 instructions: '踵を上げる → キープ → ゆっくり下ろす',
                 bilateral: true,
                 isDefault: true,
@@ -592,6 +693,8 @@
                 reps: 15,
                 sets: 2,
                 tempo: { up: 2, hold: 1, down: 2 },
+                labels: { up: '開く', hold: 'キープ', down: '閉じる' },
+                rest: 5,
                 instructions: '膝を開く → キープ → ゆっくり閉じる',
                 bilateral: false,
                 sides: ['左', '右'],
@@ -604,6 +707,8 @@
                 reps: 15,
                 sets: 2,
                 tempo: { up: 2, hold: 1, down: 2 },
+                labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
+                rest: 5,
                 instructions: 'つま先を上げる → キープ → ゆっくり下ろす',
                 bilateral: true,
                 isDefault: true,
@@ -616,16 +721,22 @@
                 "おはよう。今日も来たな。",
                 "朝から動くか。良い心がけだ。",
                 "おはよう。身体を起こすか。",
+                "朝の一手から始めるか。",
+                "今日も貴殿の足元から固めていこう。",
             ],
             afternoon: [
                 "戻ってきたか。身体を動かそう。",
                 "よく来た。今日も積み重ねるか。",
                 "来たな。準備はよいか。",
+                "昼の合間に一仕事。良い使い方だ。",
+                "身体が温まっている時分である。",
             ],
             evening: [
                 "夜か。一日の締めくくりに、軽く動くのも悪くない。",
                 "今日も終わりが近い。身体を労わってやれ。",
                 "夜の鍛錬か。静かに、確実にやれ。",
+                "今日の仕上げに来たな。",
+                "一日の終わりに、足元を整えておけ。",
             ],
         };
 
@@ -633,22 +744,27 @@
             last5: [
                 "あと5回。",
                 "残り5回だ。",
+                "あと5つ。崩すなよ。",
             ],
             last1: [
                 "最後の1回だ。",
                 "ラスト。しっかりやれ。",
+                "締めの一回。丁寧に。",
             ],
             setComplete: [
                 "セット完了。少し休め。",
                 "よくやった。次のセットに備えろ。",
+                "一区切り。息を整えよ。",
             ],
             switchSide: [
                 "次は反対側だ。同じようにやれ。",
                 "切り替えろ。反対側を始める。",
+                "反対側へ。左右を揃えてこそだ。",
             ],
             paused: [
                 "一時停止中。準備ができたら再開せよ。",
                 "休憩中か。焦るな、自分のペースでやれ。",
+                "止まってよい。再開はいつでも待っている。",
             ],
         };
 
@@ -663,6 +779,14 @@
             "静かに、そして確実に。勝利は常に地道な継続の中にある。",
             "よくやった。また明日だ。",
             "今日も積み重ねたな。",
+            "灯りがまた一つ増えた。",
+            "証は、ここにある。",
+            "誰が見ていなくとも、記録は見ている。",
+            "身体は今日の分を覚えている。",
+            "足元から、貴殿は変わっていく。",
+            "淡々と。それでよい。",
+            "地味な一手こそ、効いてくる。",
+            "今日の分、確かに刻んだ。",
         ];
 
         // ========== 状態 ==========
@@ -679,10 +803,12 @@
             history: [],
             guideMessage: '',
             editingExercise: null,
+            historyMonth: null, // { year, month(0-11) }
         };
 
         let audioContext = null;
         let intervalId = null;
+        let wakeLock = null;
 
         // ========== ユーティリティ ==========
         function getJSTDate() {
@@ -713,6 +839,14 @@
 
         function generateId() {
             return 'ex-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function getLabels(ex) {
+            return (ex && ex.labels) ? ex.labels : DEFAULT_LABELS;
+        }
+
+        function getRest(ex) {
+            return (ex && typeof ex.rest === 'number' && ex.rest > 0) ? ex.rest : DEFAULT_REST;
         }
 
         // ========== ストレージ ==========
@@ -773,9 +907,35 @@
             setTimeout(() => playBeep(1320, 200), 400);
         }
 
+        // ========== Wake Lock（実行中の画面消灯防止） ==========
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
+            } catch (e) {
+                // 非対応・拒否時は何もしない
+            }
+        }
+
+        function releaseWakeLock() {
+            if (wakeLock) {
+                wakeLock.release().catch(() => {});
+                wakeLock = null;
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            // 画面復帰時、ガイド実行中なら再取得
+            if (document.visibilityState === 'visible' && state.screen === 'guide' && state.isRunning) {
+                requestWakeLock();
+            }
+        });
+
         // ========== 画面遷移 ==========
         function goHome() {
             clearInterval(intervalId);
+            releaseWakeLock();
             state.screen = 'home';
             state.isRunning = false;
             state.guideMessage = '';
@@ -783,6 +943,7 @@
         }
 
         function goHistory() {
+            state.historyMonth = null; // 開くたび当月へ
             state.screen = 'history';
             render();
         }
@@ -794,20 +955,25 @@
         }
 
         function goEdit(exerciseId) {
-            state.editingExercise = JSON.parse(JSON.stringify(
-                exerciseId ? state.exercises.find(e => e.id === exerciseId) : {
-                    id: generateId(),
-                    name: '',
-                    description: '',
-                    reps: 15,
-                    sets: 2,
-                    tempo: { up: 2, hold: 1, down: 2 },
-                    instructions: '',
-                    bilateral: true,
-                    sides: ['左', '右'],
-                    isDefault: false,
-                }
-            ));
+            const base = exerciseId ? state.exercises.find(e => e.id === exerciseId) : {
+                id: generateId(),
+                name: '',
+                description: '',
+                reps: 15,
+                sets: 2,
+                tempo: { up: 2, hold: 1, down: 2 },
+                labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
+                rest: 5,
+                instructions: '',
+                bilateral: true,
+                sides: ['左', '右'],
+                isDefault: false,
+            };
+            const copy = JSON.parse(JSON.stringify(base));
+            // 旧データ互換：labels / rest が無ければ補完
+            if (!copy.labels) copy.labels = { ...DEFAULT_LABELS };
+            if (typeof copy.rest !== 'number' || copy.rest <= 0) copy.rest = DEFAULT_REST;
+            state.editingExercise = copy;
             state.screen = 'edit';
             render();
         }
@@ -834,6 +1000,9 @@
                 alert('名前を入力してください');
                 return;
             }
+            if (!ex.labels.up.trim()) ex.labels.up = DEFAULT_LABELS.up;
+            if (!ex.labels.hold.trim()) ex.labels.hold = DEFAULT_LABELS.hold;
+            if (!ex.labels.down.trim()) ex.labels.down = DEFAULT_LABELS.down;
             
             const existingIndex = state.exercises.findIndex(e => e.id === ex.id);
             if (existingIndex >= 0) {
@@ -863,7 +1032,10 @@
             );
         }
 
+        let modalConfirmAction = null;
+
         function showModal(title, text, onConfirm) {
+            modalConfirmAction = onConfirm;
             document.getElementById('modal').innerHTML = `
                 <div class="modal-overlay" onclick="hideModal()">
                     <div class="modal" onclick="event.stopPropagation()">
@@ -871,20 +1043,27 @@
                         <div class="modal-text">${text}</div>
                         <div class="modal-buttons">
                             <button class="btn btn-outline btn-small" onclick="hideModal()">やめる</button>
-                            <button class="btn btn-danger btn-small" onclick="(${onConfirm.toString()})()">削除する</button>
+                            <button class="btn btn-danger btn-small" onclick="confirmModal()">削除する</button>
                         </div>
                     </div>
                 </div>
             `;
         }
 
+        function confirmModal() {
+            if (modalConfirmAction) modalConfirmAction();
+            modalConfirmAction = null;
+        }
+
         function hideModal() {
+            modalConfirmAction = null;
             document.getElementById('modal').innerHTML = '';
         }
 
         // ========== ガイド操作 ==========
         function startGuide() {
             initAudio();
+            requestWakeLock();
             state.isRunning = true;
             state.phase = 'up';
             state.currentRep = 1;
@@ -899,9 +1078,11 @@
             state.isRunning = !state.isRunning;
             if (state.isRunning) {
                 state.guideMessage = '';
+                requestWakeLock();
                 startTimer();
             } else {
                 clearInterval(intervalId);
+                releaseWakeLock();
                 state.guideMessage = getRandomMessage(guideMessages.paused);
             }
             render();
@@ -955,6 +1136,7 @@
                     if (currentTotalSet >= totalSets) {
                         // 全完了
                         clearInterval(intervalId);
+                        releaseWakeLock();
                         state.isRunning = false;
                         state.phase = 'complete';
                         playComplete();
@@ -986,7 +1168,7 @@
                         }
                         state.currentRep = 0;
                         state.phase = 'rest';
-                        state.timer = 5;
+                        state.timer = getRest(ex);
                     }
                 } else {
                     state.currentRep++;
@@ -1004,12 +1186,12 @@
         }
 
         // ========== レンダリング ==========
-        function getPhaseText(phase) {
+        function getPhaseText(phase, ex) {
+            if (phase === 'up' || phase === 'hold' || phase === 'down') {
+                return getLabels(ex)[phase];
+            }
             const texts = {
                 ready: '準備',
-                up: '上げる',
-                hold: 'キープ',
-                down: '下ろす',
                 rest: '休憩',
                 complete: '完了',
             };
@@ -1027,11 +1209,16 @@
         }
 
         function renderHome() {
+            const today = getJSTDate();
+            const todayDone = new Set(state.history.filter(h => h.date === today).map(h => h.exerciseId));
             return `
                 <div class="section-title">運動を選択</div>
                 ${state.exercises.map(ex => `
                     <div class="exercise-card" onclick="selectExercise('${ex.id}')">
-                        <div class="exercise-name">${ex.name}</div>
+                        <div class="exercise-name-row">
+                            <span class="exercise-name">${ex.name}</span>
+                            ${todayDone.has(ex.id) ? '<span class="done-badge">✓ 今日済み</span>' : ''}
+                        </div>
                         <div class="exercise-desc">${ex.description || ''}</div>
                         <div class="exercise-spec">${ex.reps}回 × ${ex.sets}セット${!ex.bilateral ? '（左右）' : ''}</div>
                     </div>
@@ -1040,13 +1227,14 @@
                     <div class="add-card-text">＋ 新しい運動を追加</div>
                 </div>
                 <div class="nav-link">
-                    <button onclick="goHistory()">履歴を見る →</button>
+                    <button onclick="goHistory()">灯りを見る →</button>
                 </div>
             `;
         }
 
         function renderDetail() {
             const ex = state.selectedExercise;
+            const labels = getLabels(ex);
             return `
                 <div class="detail-header">
                     <div>
@@ -1066,7 +1254,11 @@
                     </div>
                     <div class="detail-spec-row">
                         <span class="detail-spec-label">テンポ</span>
-                        <span>上${ex.tempo.up}秒 / 止${ex.tempo.hold}秒 / 下${ex.tempo.down}秒</span>
+                        <span>${labels.up}${ex.tempo.up}秒 / ${labels.hold}${ex.tempo.hold}秒 / ${labels.down}${ex.tempo.down}秒</span>
+                    </div>
+                    <div class="detail-spec-row">
+                        <span class="detail-spec-label">セット間休憩</span>
+                        <span>${getRest(ex)}秒</span>
                     </div>
                 </div>
                 
@@ -1120,24 +1312,37 @@
                 </div>
                 
                 <div class="form-group">
-                    <label class="form-label">テンポ（秒）</label>
+                    <label class="form-label">テンポ（秒）と動作の表示名</label>
                     <div class="form-row-3">
                         <div>
                             <input type="number" class="form-input" value="${ex.tempo.up}" min="1"
                                 onchange="state.editingExercise.tempo.up = parseInt(this.value) || 1">
-                            <div style="font-size: 11px; color: #6b7280; text-align: center; margin-top: 4px;">上げる</div>
+                            <input type="text" class="form-input" value="${ex.labels.up}" style="margin-top:6px; font-size:14px;"
+                                onchange="state.editingExercise.labels.up = this.value">
+                            <div class="form-hint">第一動作</div>
                         </div>
                         <div>
                             <input type="number" class="form-input" value="${ex.tempo.hold}" min="0"
                                 onchange="state.editingExercise.tempo.hold = parseInt(this.value) || 0">
-                            <div style="font-size: 11px; color: #6b7280; text-align: center; margin-top: 4px;">キープ</div>
+                            <input type="text" class="form-input" value="${ex.labels.hold}" style="margin-top:6px; font-size:14px;"
+                                onchange="state.editingExercise.labels.hold = this.value">
+                            <div class="form-hint">第二動作</div>
                         </div>
                         <div>
                             <input type="number" class="form-input" value="${ex.tempo.down}" min="1"
                                 onchange="state.editingExercise.tempo.down = parseInt(this.value) || 1">
-                            <div style="font-size: 11px; color: #6b7280; text-align: center; margin-top: 4px;">下ろす</div>
+                            <input type="text" class="form-input" value="${ex.labels.down}" style="margin-top:6px; font-size:14px;"
+                                onchange="state.editingExercise.labels.down = this.value">
+                            <div class="form-hint">第三動作</div>
                         </div>
                     </div>
+                    <div class="form-hint" style="margin-top:8px; text-align:left;">表示名は自由に変えられる（例：グー／チョキ／パー）。ガイド中の円の中にこの名前が出る。</div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">セット間休憩（秒）</label>
+                    <input type="number" class="form-input" value="${ex.rest}" min="1"
+                        onchange="state.editingExercise.rest = parseInt(this.value) || 5">
                 </div>
                 
                 <div class="form-group">
@@ -1169,7 +1374,7 @@
                     ${state.phase === 'ready' 
                         ? '<div class="timer-ready">タップで開始</div>'
                         : `<div class="timer-number">${state.timer}</div>
-                           <div class="timer-phase">${getPhaseText(state.phase)}</div>`
+                           <div class="timer-phase">${getPhaseText(state.phase, ex)}</div>`
                     }
                 </div>
                 
@@ -1206,34 +1411,104 @@
             `;
         }
 
+        // ========== 灯りの記録 ==========
+        function changeHistoryMonth(delta) {
+            if (!state.historyMonth) return;
+            let { year, month } = state.historyMonth;
+            month += delta;
+            if (month < 0) { month = 11; year--; }
+            if (month > 11) { month = 0; year++; }
+
+            // 未来の月へは進めない
+            const today = getJSTDate();
+            const [ty, tm] = today.split('-').map(Number);
+            if (year > ty || (year === ty && month > tm - 1)) return;
+
+            state.historyMonth = { year, month };
+            render();
+        }
+
         function renderHistory() {
-            const items = [...state.history].reverse();
+            if (!state.historyMonth) {
+                const today = getJSTDate();
+                const [y, m] = today.split('-').map(Number);
+                state.historyMonth = { year: y, month: m - 1 };
+            }
+            const { year, month } = state.historyMonth;
+
+            // 日付ごとの実施件数
+            const countMap = {};
+            state.history.forEach(h => {
+                if (!h.date) return;
+                countMap[h.date] = (countMap[h.date] || 0) + 1;
+            });
+
             const totalCount = state.history.length;
-            
+            const totalDays = Object.keys(countMap).length;
+
+            const today = getJSTDate();
+            const [ty, tm] = today.split('-').map(Number);
+            const isCurrentMonth = (year === ty && month === tm - 1);
+
+            const startWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay(); // 0=日
+            const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+            let cells = '';
+            ['日','月','火','水','木','金','土'].forEach(w => {
+                cells += `<div class="hm-dow">${w}</div>`;
+            });
+            for (let i = 0; i < startWeekday; i++) {
+                cells += '<div class="hm-cell empty"></div>';
+            }
+
+            let monthActiveDays = 0;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const count = countMap[dateStr] || 0;
+                if (count > 0) monthActiveDays++;
+
+                let level = 0;
+                if (count >= 4) level = 3;
+                else if (count >= 2) level = 2;
+                else if (count >= 1) level = 1;
+
+                const classes = ['hm-cell'];
+                if (level > 0) classes.push(`lv${level}`);
+                if (dateStr === today) classes.push('today');
+                if (dateStr > today) classes.push('future');
+
+                cells += `<div class="${classes.join(' ')}">${d}</div>`;
+            }
+
             return `
                 <div class="history-header">
-                    <div class="section-title">実施履歴</div>
+                    <div class="section-title">灯りの記録</div>
                     <button class="history-back" onclick="goHome()">← 戻る</button>
                 </div>
                 
-                <div class="history-stats">
-                    <div class="history-stats-number">${totalCount}</div>
-                    <div class="history-stats-label">累計実施回数</div>
+                <div class="history-stats-grid">
+                    <div class="history-stats">
+                        <div class="history-stats-number">${totalCount}</div>
+                        <div class="history-stats-label">累計実施回数</div>
+                    </div>
+                    <div class="history-stats">
+                        <div class="history-stats-number">${totalDays}</div>
+                        <div class="history-stats-label">灯った日数</div>
+                    </div>
                 </div>
                 
-                ${items.length === 0 
-                    ? '<div class="empty-state">記録なし</div>'
-                    : items.slice(0, 50).map(record => `
-                        <div class="history-item">
-                            <div>
-                                <div class="history-name">${record.exerciseName}</div>
-                                <div class="history-spec">${record.reps}回 × ${record.sets}セット</div>
-                            </div>
-                            <div class="history-date">${record.date}</div>
+                <div class="hm-box">
+                    <div class="hm-nav">
+                        <button class="hm-arrow" onclick="changeHistoryMonth(-1)">◀</button>
+                        <div>
+                            <div class="hm-title">${year}年${month + 1}月</div>
+                            <div class="hm-subtitle">${monthActiveDays > 0 ? monthActiveDays + '日 灯った' : ''}</div>
                         </div>
-                    `).join('')
-                }
-                ${items.length > 50 ? '<div class="empty-state">...他 ' + (items.length - 50) + ' 件</div>' : ''}
+                        <button class="hm-arrow" onclick="changeHistoryMonth(1)" ${isCurrentMonth ? 'disabled' : ''}>▶</button>
+                    </div>
+                    <div class="hm-grid">${cells}</div>
+                </div>
+                <div class="hm-note">灯り＝実施した日。濃いほど種目数が多い。この数字は減らない。積み上がるだけである。</div>
             `;
         }
 
@@ -1247,7 +1522,7 @@
 	    const guideSide = document.querySelector('.guide-side');
     
  	   if (timerNumber) timerNumber.textContent = state.timer;
- 	   if (timerPhase) timerPhase.textContent = getPhaseText(state.phase);
+ 	   if (timerPhase) timerPhase.textContent = getPhaseText(state.phase, state.selectedExercise);
  	   if (progressSet) progressSet.textContent = `セット ${state.currentSet} / ${state.selectedExercise.sets}`;
  	   if (progressRep) progressRep.textContent = `レップ ${state.currentRep} / ${state.selectedExercise.reps}`;
  	   if (guideMessage) guideMessage.textContent = state.guideMessage ? '「' + state.guideMessage + '」' : '';
