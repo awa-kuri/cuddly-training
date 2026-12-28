@@ -1,4 +1,4 @@
-const CACHE_NAME = 'exercise-guide-v2';
+const CACHE_NAME = 'exercise-guide-v3';
 const urlsToCache = [
   './',
   './index.html',
