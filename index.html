@@ -590,6 +590,9 @@
         }
 
         /* フェーズ色 */
+        .phase-prep { border-color: #f97316 !important; background-color: rgba(249, 115, 22, 0.1) !important; }
+        .phase-prep .timer-phase { color: #f97316; }
+        
         .phase-up { border-color: #22c55e !important; background-color: rgba(34, 197, 94, 0.1) !important; }
         .phase-up .timer-phase { color: #22c55e; }
         
@@ -671,6 +674,9 @@
         // ========== デフォルトデータ ==========
         const DEFAULT_LABELS = { up: '上げる', hold: 'キープ', down: '下ろす' };
         const DEFAULT_REST = 5;
+        const DEFAULT_PREP = 5;        // 始まる前の構え（秒）
+        const DEFAULT_PREP_LYING = 10; // 横になる種目の構え（秒）
+        const LYING_NAMES = ['クラムシェル', 'ヒップアブダクション'];
 
         const defaultExercises = [
             {
@@ -682,6 +688,7 @@
                 tempo: { up: 2, hold: 1, down: 2 },
                 labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
                 rest: 5,
+                prep: 5,
                 instructions: '踵を上げる → キープ → ゆっくり下ろす',
                 bilateral: true,
                 isDefault: true,
@@ -695,6 +702,7 @@
                 tempo: { up: 2, hold: 1, down: 2 },
                 labels: { up: '開く', hold: 'キープ', down: '閉じる' },
                 rest: 5,
+                prep: 10,
                 instructions: '膝を開く → キープ → ゆっくり閉じる',
                 bilateral: false,
                 sides: ['左', '右'],
@@ -709,11 +717,43 @@
                 tempo: { up: 2, hold: 1, down: 2 },
                 labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
                 rest: 5,
+                prep: 5,
                 instructions: 'つま先を上げる → キープ → ゆっくり下ろす',
                 bilateral: true,
                 isDefault: true,
             },
+            {
+                id: 'heel-touch-leg-curl',
+                name: 'ヒールタッチレッグカール',
+                description: 'ハム＆内転筋',
+                reps: 20,
+                sets: 3,
+                tempo: { up: 1, hold: 0, down: 1 },
+                labels: { up: '曲げる', hold: 'キープ', down: '伸ばす' },
+                rest: 10,
+                prep: 10,
+                instructions: 'うつ伏せで踵を合わせたまま、膝を曲げる → 伸ばす（足は床につけない）',
+                bilateral: true,
+                isDefault: true,
+            },
+            {
+                id: 'wall-slide',
+                name: 'ウォールスライド',
+                description: '上半身・肩甲骨まわり',
+                reps: 10,
+                sets: 2,
+                tempo: { up: 3, hold: 1, down: 3 },
+                labels: { up: '上げる', hold: 'キープ', down: '下げる' },
+                rest: 5,
+                prep: 5,
+                instructions: '背中を壁につけ、腕をYの字へ滑らせる → キープ → 戻す（肩はすくめない）',
+                bilateral: true,
+                isDefault: true,
+            },
         ];
+
+        // 後から加えた種目。保存済みの一覧には一度だけ足す（消した後に戻さない）
+        const ADDED_MENU_IDS = ['heel-touch-leg-curl', 'wall-slide'];
 
         // ========== 声掛けメッセージ ==========
         const greetings = {
@@ -849,6 +889,13 @@
             return (ex && typeof ex.rest === 'number' && ex.rest > 0) ? ex.rest : DEFAULT_REST;
         }
 
+        // 始まる前の構え（秒）。0なら無し。未設定の旧データは既定値を使う
+        function getPrep(ex) {
+            if (ex && typeof ex.prep === 'number' && ex.prep >= 0) return ex.prep;
+            const lying = ex && (ex.id === 'clamshell' || LYING_NAMES.some(n => (ex.name || '').includes(n)));
+            return lying ? DEFAULT_PREP_LYING : DEFAULT_PREP;
+        }
+
         // ========== ストレージ ==========
         function loadData() {
             const savedExercises = localStorage.getItem('exerciseGuideExercises');
@@ -856,13 +903,28 @@
             
             if (savedExercises) {
                 state.exercises = JSON.parse(savedExercises);
+                addNewMenus();
             } else {
                 state.exercises = JSON.parse(JSON.stringify(defaultExercises));
+                localStorage.setItem('exerciseGuideAddedMenus', JSON.stringify(ADDED_MENU_IDS));
             }
             
             if (savedHistory) {
                 state.history = JSON.parse(savedHistory);
             }
+        }
+
+        function addNewMenus() {
+            const done = JSON.parse(localStorage.getItem('exerciseGuideAddedMenus') || '[]');
+            const pending = ADDED_MENU_IDS.filter(id => !done.includes(id));
+            if (pending.length === 0) return;
+            pending.forEach(id => {
+                const menu = defaultExercises.find(e => e.id === id);
+                const exists = state.exercises.some(e => e.id === id || (e.name || '').trim() === menu.name);
+                if (!exists) state.exercises.push(JSON.parse(JSON.stringify(menu)));
+            });
+            saveExercises();
+            localStorage.setItem('exerciseGuideAddedMenus', JSON.stringify([...done, ...pending]));
         }
 
         function saveExercises() {
@@ -898,6 +960,14 @@
                 oscillator.stop(audioContext.currentTime + duration / 1000);
             } catch (e) {
                 console.log('Audio error:', e);
+            }
+        }
+
+        // 構え・休憩の残り3秒を短い音で知らせる
+        function playCountdownCue() {
+            const waiting = state.phase === 'prep' || state.phase === 'rest';
+            if (waiting && state.timer >= 1 && state.timer <= 3) {
+                playBeep(440, 80);
             }
         }
 
@@ -964,15 +1034,17 @@
                 tempo: { up: 2, hold: 1, down: 2 },
                 labels: { up: '上げる', hold: 'キープ', down: '下ろす' },
                 rest: 5,
+                prep: DEFAULT_PREP,
                 instructions: '',
                 bilateral: true,
                 sides: ['左', '右'],
                 isDefault: false,
             };
             const copy = JSON.parse(JSON.stringify(base));
-            // 旧データ互換：labels / rest が無ければ補完
+            // 旧データ互換：labels / rest / prep が無ければ補完
             if (!copy.labels) copy.labels = { ...DEFAULT_LABELS };
             if (typeof copy.rest !== 'number' || copy.rest <= 0) copy.rest = DEFAULT_REST;
+            copy.prep = getPrep(copy);
             state.editingExercise = copy;
             state.screen = 'edit';
             render();
@@ -1065,11 +1137,19 @@
             initAudio();
             requestWakeLock();
             state.isRunning = true;
-            state.phase = 'up';
-            state.currentRep = 1;
-            state.timer = state.selectedExercise.tempo.up;
             state.guideMessage = '';
-            playBeep(660, 100);
+            const prep = getPrep(state.selectedExercise);
+            if (prep > 0) {
+                state.phase = 'prep';
+                state.currentRep = 0;
+                state.timer = prep;
+                playCountdownCue();
+            } else {
+                state.phase = 'up';
+                state.currentRep = 1;
+                state.timer = state.selectedExercise.tempo.up;
+                playBeep(660, 100);
+            }
             startTimer();
             render();
         }
@@ -1095,6 +1175,8 @@
         
      	   if (state.timer <= 0) {
       	      handlePhaseTransition();
+     	   } else {
+      	      playCountdownCue();
      	   }
         
      	   // 画面遷移した場合はrender()が呼ばれているので、guide画面のときだけ更新
@@ -1107,11 +1189,12 @@
         function handlePhaseTransition() {
             const ex = state.selectedExercise;
             
-            if (state.phase === 'up') {
+            if (state.phase === 'up' && ex.tempo.hold > 0) {
                 state.phase = 'hold';
                 state.timer = ex.tempo.hold;
                 playBeep(550, 80);
-            } else if (state.phase === 'hold') {
+            } else if (state.phase === 'up' || state.phase === 'hold') {
+                // 第二動作が0秒なら、ここへ直に来る
                 state.phase = 'down';
                 state.timer = ex.tempo.down;
                 playBeep(440, 80);
@@ -1156,7 +1239,8 @@
 			render();  // ← ここでrender()を呼ぶ（画面遷移時のみ）
                     } else {
                         // 次のセットまたは反対側
-                        if (!ex.bilateral && state.currentSet >= ex.sets) {
+                        const switching = !ex.bilateral && state.currentSet >= ex.sets;
+                        if (switching) {
                             state.currentSide = 1;
                             state.currentSet = 1;
                             state.guideMessage = getRandomMessage(guideMessages.switchSide);
@@ -1168,7 +1252,7 @@
                         }
                         state.currentRep = 0;
                         state.phase = 'rest';
-                        state.timer = getRest(ex);
+                        state.timer = switching ? Math.max(getRest(ex), getPrep(ex)) : getRest(ex);
                     }
                 } else {
                     state.currentRep++;
@@ -1176,7 +1260,7 @@
                     state.timer = ex.tempo.up;
                     playBeep(660, 100);
                 }
-            } else if (state.phase === 'rest') {
+            } else if (state.phase === 'prep' || state.phase === 'rest') {
                 state.phase = 'up';
                 state.currentRep = 1;
                 state.timer = ex.tempo.up;
@@ -1192,6 +1276,7 @@
             }
             const texts = {
                 ready: '準備',
+                prep: '構え',
                 rest: '休憩',
                 complete: '完了',
             };
@@ -1254,7 +1339,11 @@
                     </div>
                     <div class="detail-spec-row">
                         <span class="detail-spec-label">テンポ</span>
-                        <span>${labels.up}${ex.tempo.up}秒 / ${labels.hold}${ex.tempo.hold}秒 / ${labels.down}${ex.tempo.down}秒</span>
+                        <span>${labels.up}${ex.tempo.up}秒 / ${ex.tempo.hold > 0 ? labels.hold + ex.tempo.hold + '秒 / ' : ''}${labels.down}${ex.tempo.down}秒</span>
+                    </div>
+                    <div class="detail-spec-row">
+                        <span class="detail-spec-label">始まる前の構え</span>
+                        <span>${getPrep(ex) > 0 ? getPrep(ex) + '秒' : 'なし'}</span>
                     </div>
                     <div class="detail-spec-row">
                         <span class="detail-spec-label">セット間休憩</span>
@@ -1336,7 +1425,14 @@
                             <div class="form-hint">第三動作</div>
                         </div>
                     </div>
-                    <div class="form-hint" style="margin-top:8px; text-align:left;">表示名は自由に変えられる（例：グー／チョキ／パー）。ガイド中の円の中にこの名前が出る。</div>
+                    <div class="form-hint" style="margin-top:8px; text-align:left;">表示名は自由に変えられる（例：グー／チョキ／パー）。ガイド中の円の中にこの名前が出る。第二動作を0秒にすると、飛ばして二拍子になる。</div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">始まる前の構え（秒）</label>
+                    <input type="number" class="form-input" value="${ex.prep}" min="0"
+                        onchange="const v = parseInt(this.value); state.editingExercise.prep = v >= 0 ? v : DEFAULT_PREP; this.value = state.editingExercise.prep">
+                    <div class="form-hint" style="text-align:left;">0にすると、すぐ始まる。左右を入れ替える時も、この秒数まで間を取る。</div>
                 </div>
                 
                 <div class="form-group">
