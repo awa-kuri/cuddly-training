@@ -130,6 +130,85 @@
             margin-top: 8px;
         }
 
+        /* 並べ替え */
+        .home-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .home-title-row .section-title {
+            margin-bottom: 0;
+        }
+
+        .reorder-toggle {
+            background: transparent;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 13px;
+            color: #9ca3af;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .reorder-list {
+            padding-bottom: 88px;
+        }
+
+        .reorder-row {
+            background-color: #111827;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            padding: 9px 12px;
+            margin-bottom: 6px;
+            font-size: 15px;
+            color: #e5e7eb;
+            cursor: pointer;
+            touch-action: manipulation;
+            scroll-margin: 16px 0 104px;
+        }
+
+        .reorder-row.selected {
+            border-color: #f97316;
+            background-color: rgba(249, 115, 22, 0.15);
+        }
+
+        .reorder-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #111827;
+            border-top: 1px solid #374151;
+            padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+        }
+
+        .reorder-bar-inner {
+            display: flex;
+            gap: 12px;
+            max-width: 460px;
+            margin: 0 auto;
+        }
+
+        .reorder-move {
+            flex: 1;
+            height: 56px;
+            font-size: 24px;
+            color: #e5e7eb;
+            background-color: #374151;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .reorder-move:disabled {
+            opacity: 0.35;
+            cursor: default;
+        }
+
         /* 追加ボタン */
         .add-card {
             background-color: transparent;
@@ -844,6 +923,7 @@
             guideMessage: '',
             editingExercise: null,
             historyMonth: null, // { year, month(0-11) }
+            reorderId: null, // 並べ替えで選んでいる種目
         };
 
         let audioContext = null;
@@ -1016,6 +1096,30 @@
             state.historyMonth = null; // 開くたび当月へ
             state.screen = 'history';
             render();
+        }
+
+        // ========== 並べ替え ==========
+        function goReorder() {
+            state.reorderId = null;
+            state.screen = 'reorder';
+            render();
+        }
+
+        function selectReorder(exerciseId) {
+            state.reorderId = exerciseId;
+            render();
+        }
+
+        // 選んだ種目を一つ上（-1）か下（+1）へ動かし、その都度保存する
+        function moveExercise(delta) {
+            const from = state.exercises.findIndex(e => e.id === state.reorderId);
+            const to = from + delta;
+            if (from < 0 || to < 0 || to >= state.exercises.length) return;
+            const [moved] = state.exercises.splice(from, 1);
+            state.exercises.splice(to, 0, moved);
+            saveExercises();
+            render();
+            document.querySelector('.reorder-row.selected')?.scrollIntoView?.({ block: 'nearest' });
         }
 
         function selectExercise(exerciseId) {
@@ -1297,7 +1401,10 @@
             const today = getJSTDate();
             const todayDone = new Set(state.history.filter(h => h.date === today).map(h => h.exerciseId));
             return `
-                <div class="section-title">運動を選択</div>
+                <div class="home-title-row">
+                    <div class="section-title">運動を選択</div>
+                    ${state.exercises.length > 1 ? '<button class="reorder-toggle" onclick="goReorder()">並べ替え</button>' : ''}
+                </div>
                 ${state.exercises.map(ex => `
                     <div class="exercise-card" onclick="selectExercise('${ex.id}')">
                         <div class="exercise-name-row">
@@ -1313,6 +1420,29 @@
                 </div>
                 <div class="nav-link">
                     <button onclick="goHistory()">灯りを見る →</button>
+                </div>
+            `;
+        }
+
+        function renderReorder() {
+            const index = state.exercises.findIndex(e => e.id === state.reorderId);
+            const canUp = index > 0;
+            const canDown = index >= 0 && index < state.exercises.length - 1;
+            return `
+                <div class="home-title-row">
+                    <div class="section-title">${index < 0 ? '動かす種目を選ぶ' : '↑ ↓ で動かす'}</div>
+                    <button class="reorder-toggle" onclick="goHome()">完了</button>
+                </div>
+                <div class="reorder-list">
+                    ${state.exercises.map(ex => `
+                        <div class="reorder-row${ex.id === state.reorderId ? ' selected' : ''}" onclick="selectReorder('${ex.id}')">${ex.name}</div>
+                    `).join('')}
+                </div>
+                <div class="reorder-bar">
+                    <div class="reorder-bar-inner">
+                        <button class="reorder-move" aria-label="上へ" onclick="moveExercise(-1)" ${canUp ? '' : 'disabled'}>↑</button>
+                        <button class="reorder-move" aria-label="下へ" onclick="moveExercise(1)" ${canDown ? '' : 'disabled'}>↓</button>
+                    </div>
                 </div>
             `;
         }
@@ -1641,6 +1771,9 @@
             switch (state.screen) {
                 case 'home':
                     app.innerHTML = renderHome();
+                    break;
+                case 'reorder':
+                    app.innerHTML = renderReorder();
                     break;
                 case 'detail':
                     app.innerHTML = renderDetail();
