@@ -153,6 +153,52 @@
             touch-action: manipulation;
         }
 
+        .title-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        /* 声の設定 */
+        .voice-options {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 1fr;
+            gap: 8px;
+        }
+
+        .voice-options button,
+        .voice-lines button {
+            min-height: 44px;
+            font-size: 14px;
+            color: #9ca3af;
+            background-color: #111827;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .voice-options button.selected {
+            color: #22c55e;
+            border-color: #22c55e;
+        }
+
+        .voice-lines {
+            display: grid;
+            gap: 8px;
+        }
+
+        .voice-lines button {
+            padding: 0 16px;
+            font-size: 15px;
+            text-align: left;
+            color: #e5e7eb;
+        }
+
+        .voice-lines button:active {
+            background-color: #374151;
+        }
+
         .reorder-list {
             padding-bottom: 88px;
         }
@@ -1015,6 +1061,90 @@
             localStorage.setItem('exerciseGuideHistory', JSON.stringify(state.history));
         }
 
+        // ========== 声 ==========
+        // チャイムで伝わらないことだけを言う。左右の替わりと終わりは音に任せる
+        const KUMI = { 1: 'ひと組', 2: 'ふた組' }; // 「にくみ」と読まれないように
+        const kumi = n => KUMI[n] || n + '組';
+        const LAST1 = ['最後', 'あと1回'];
+        const drawn = [];
+        // どちらを言うかは毎回くじで決める。同じ言葉は二度まで続く
+        function drawLast1() {
+            const stuck = drawn.length > 1 && drawn[0] === drawn[1];
+            drawn.unshift(stuck ? 1 - drawn[0] : Math.floor(Math.random() * 2));
+            drawn.length = Math.min(drawn.length, 2);
+            return LAST1[drawn[0]];
+        }
+        const VOICE = {
+            start: ex => `${ex.reps}回、${kumi(ex.sets)}`,
+            set: n => `${kumi(n)}目`,
+            last5: () => 'あと5回',
+            last1: drawLast1,
+        };
+        // 設定の画面で聞ける見本 [表示, 読み]
+        const VOICE_SAMPLES = [
+            ['15回、2組', VOICE.start({ reps: 15, sets: 2 })],
+            ['2組目', VOICE.set(2)],
+            ['あと5回', 'あと5回'],
+            ...LAST1.map(t => [t, t]),
+        ];
+        const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+        const voicePref = { on: true, name: '', rate: 1 };
+        let jaVoices = [];
+        let voiceTimer = null;
+        const heldUtterances = []; // iOSで途中で消えないよう持っておく
+
+        function loadVoicePref() {
+            try {
+                Object.assign(voicePref, JSON.parse(localStorage.getItem('exerciseGuideVoice') || '{}'));
+            } catch (e) {
+                console.log('Voice setting error:', e);
+            }
+        }
+
+        function setVoice(key, value) {
+            voicePref[key] = value;
+            localStorage.setItem('exerciseGuideVoice', JSON.stringify(voicePref));
+            if (!voicePref.on) hushVoice();
+            if (key !== 'name') render(); // 声の一覧は選んだまま閉じる
+        }
+
+        function loadVoices() {
+            if (!canSpeak) return;
+            jaVoices = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang));
+        }
+
+        function utter(text) {
+            if (!canSpeak) return;
+            if (jaVoices.length === 0) loadVoices();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'ja-JP';
+            u.rate = voicePref.rate;
+            const voice = jaVoices.find(v => v.voiceURI === voicePref.name);
+            if (voice) u.voice = voice;
+            heldUtterances.push(u);
+            if (heldUtterances.length > 10) heldUtterances.shift();
+            speechSynthesis.speak(u);
+        }
+
+        function hushVoice() {
+            clearTimeout(voiceTimer);
+            if (canSpeak && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+        }
+
+        // 合図の音と重ならないよう、少し置いてから言う
+        function say(key, arg, delay = 0) {
+            if (!voicePref.on) return;
+            const text = VOICE[key](arg);
+            hushVoice();
+            if (delay > 0) voiceTimer = setTimeout(() => utter(text), delay);
+            else utter(text);
+        }
+
+        function hearSample(index) {
+            hushVoice();
+            utter(VOICE_SAMPLES[index][1]);
+        }
+
         // ========== オーディオ ==========
         function initAudio() {
             if (!audioContext) {
@@ -1027,6 +1157,8 @@
 
         function playBeep(frequency = 440, duration = 100) {
             if (!audioContext) return;
+            // 声が鳴った後に音が止まったままになる端末がある
+            if (audioContext.state !== 'running') audioContext.resume()?.catch?.(() => {});
             try {
                 const oscillator = audioContext.createOscillator();
                 const gainNode = audioContext.createGain();
@@ -1085,6 +1217,7 @@
         // ========== 画面遷移 ==========
         function goHome() {
             clearInterval(intervalId);
+            hushVoice();
             releaseWakeLock();
             state.screen = 'home';
             state.isRunning = false;
@@ -1099,6 +1232,18 @@
         }
 
         // ========== 並べ替え ==========
+        function goVoice() {
+            loadVoices();
+            state.screen = 'voice';
+            render();
+            if (jaVoices.length === 0) {
+                setTimeout(() => {
+                    loadVoices();
+                    if (jaVoices.length > 0 && state.screen === 'voice') render();
+                }, 600);
+            }
+        }
+
         function goReorder() {
             state.reorderId = null;
             state.screen = 'reorder';
@@ -1242,6 +1387,8 @@
             requestWakeLock();
             state.isRunning = true;
             state.guideMessage = '';
+            // 最初の声は、押したその場で鳴らさないと後の声も出ない（iOS）
+            say('start', state.selectedExercise);
             const prep = getPrep(state.selectedExercise);
             if (prep > 0) {
                 state.phase = 'prep';
@@ -1267,6 +1414,7 @@
             } else {
                 clearInterval(intervalId);
                 releaseWakeLock();
+                hushVoice();
                 state.guideMessage = getRandomMessage(guideMessages.paused);
             }
             render();
@@ -1307,8 +1455,10 @@
                 const remaining = ex.reps - state.currentRep;
                 if (remaining === 5) {
                     state.guideMessage = getRandomMessage(guideMessages.last5);
+                    say('last5', null, 200);
                 } else if (remaining === 1) {
                     state.guideMessage = getRandomMessage(guideMessages.last1);
+                    say('last1', null, 200);
                 } else {
                     state.guideMessage = '';
                 }
@@ -1352,6 +1502,7 @@
                         } else {
                             state.currentSet++;
                             state.guideMessage = getRandomMessage(guideMessages.setComplete);
+                            say('set', state.currentSet, 350);
                             playBeep(770, 150);
                         }
                         state.currentRep = 0;
@@ -1403,7 +1554,10 @@
             return `
                 <div class="home-title-row">
                     <div class="section-title">運動を選択</div>
-                    ${state.exercises.length > 1 ? '<button class="reorder-toggle" onclick="goReorder()">並べ替え</button>' : ''}
+                    <div class="title-buttons">
+                        <button class="reorder-toggle" onclick="goVoice()">声</button>
+                        ${state.exercises.length > 1 ? '<button class="reorder-toggle" onclick="goReorder()">並べ替え</button>' : ''}
+                    </div>
                 </div>
                 ${state.exercises.map(ex => `
                     <div class="exercise-card" onclick="selectExercise('${ex.id}')">
@@ -1420,6 +1574,46 @@
                 </div>
                 <div class="nav-link">
                     <button onclick="goHistory()">灯りを見る →</button>
+                </div>
+            `;
+        }
+
+        function renderVoice() {
+            const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+            const option = (key, value, label) => `<button class="${voicePref[key] === value ? 'selected' : ''}" aria-pressed="${voicePref[key] === value}" onclick="setVoice('${key}', ${value})">${label}</button>`;
+            return `
+                <div class="home-title-row">
+                    <div class="section-title">声の設定</div>
+                    <button class="reorder-toggle" onclick="goHome()">完了</button>
+                </div>
+                ${canSpeak ? '' : '<div class="form-group exercise-desc">この端末では声が使えない。合図は音だけになる。</div>'}
+                <div class="form-group">
+                    <div class="form-label">運動中の声</div>
+                    <div class="voice-options">
+                        ${option('on', true, '入')}
+                        ${option('on', false, '切')}
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="voice-name">声の種類</label>
+                    <select class="form-input" id="voice-name" onchange="setVoice('name', this.value)">
+                        <option value="">端末の既定の声</option>
+                        ${jaVoices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === voicePref.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <div class="form-label">速さ</div>
+                    <div class="voice-options">
+                        ${option('rate', 0.85, 'ゆっくり')}
+                        ${option('rate', 1, 'ふつう')}
+                        ${option('rate', 1.2, '速め')}
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="form-label">押すと鳴る</div>
+                    <div class="voice-lines">
+                        ${VOICE_SAMPLES.map(([label], i) => `<button onclick="hearSample(${i})">${label}</button>`).join('')}
+                    </div>
                 </div>
             `;
         }
@@ -1772,6 +1966,9 @@
                 case 'home':
                     app.innerHTML = renderHome();
                     break;
+                case 'voice':
+                    app.innerHTML = renderVoice();
+                    break;
                 case 'reorder':
                     app.innerHTML = renderReorder();
                     break;
@@ -1804,6 +2001,15 @@
 
         // ========== 初期化 ==========
         loadData();
+        loadVoicePref();
+        loadVoices();
+        if (canSpeak) {
+            // 声の一覧は遅れて届くことがある
+            speechSynthesis.addEventListener?.('voiceschanged', () => {
+                loadVoices();
+                if (state.screen === 'voice') render();
+            });
+        }
         renderGreeting();
         render();
     </script>
